@@ -23,6 +23,22 @@ struct WindowState {
   gboolean mini;
 };
 
+static void set_mini_player(WindowState* state, gboolean mini) {
+  if (mini == state->mini) return;
+  if (mini) {
+    gtk_window_get_size(state->window, &state->width, &state->height);
+    GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(state->window));
+    state->maximized = gdk_window != nullptr &&
+        (gdk_window_get_state(gdk_window) & GDK_WINDOW_STATE_MAXIMIZED);
+    if (state->maximized) gtk_window_unmaximize(state->window);
+    gtk_window_resize(state->window, 340, 500);
+  } else {
+    gtk_window_resize(state->window, state->width, state->height);
+    if (state->maximized) gtk_window_maximize(state->window);
+  }
+  state->mini = mini;
+}
+
 static void window_method_call_cb(FlMethodChannel* channel,
                                   FlMethodCall* method_call,
                                   gpointer user_data) {
@@ -36,21 +52,7 @@ static void window_method_call_cb(FlMethodChannel* channel,
     response = FL_METHOD_RESPONSE(fl_method_error_response_new(
         "invalid_argument", "Expected a boolean", nullptr));
   } else {
-    gboolean mini = fl_value_get_bool(args);
-    if (mini != state->mini) {
-      if (mini) {
-        gtk_window_get_size(state->window, &state->width, &state->height);
-        GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(state->window));
-        state->maximized = gdk_window != nullptr &&
-            (gdk_window_get_state(gdk_window) & GDK_WINDOW_STATE_MAXIMIZED);
-        if (state->maximized) gtk_window_unmaximize(state->window);
-        gtk_window_resize(state->window, 340, 500);
-      } else {
-        gtk_window_resize(state->window, state->width, state->height);
-        if (state->maximized) gtk_window_maximize(state->window);
-      }
-      state->mini = mini;
-    }
+    set_mini_player(state, fl_value_get_bool(args));
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   }
   fl_method_call_respond(method_call, response, nullptr);

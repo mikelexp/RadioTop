@@ -12,6 +12,7 @@ class RadioTopSettings {
     this.bufferSeconds = 5,
     this.minimumGenreStationCount = 10,
     this.themeMode = 'system',
+    this.restoreOnMiniClose = true,
     this.favorites = const [],
     this.favoritesWarning,
   });
@@ -22,6 +23,7 @@ class RadioTopSettings {
   final int bufferSeconds;
   final int minimumGenreStationCount;
   final String themeMode;
+  final bool restoreOnMiniClose;
   final List<Station> favorites;
   final String? favoritesWarning;
 }
@@ -45,6 +47,7 @@ class RadioTopStore {
     var bufferSeconds = 5;
     var minimumGenreStationCount = 10;
     var themeMode = 'system';
+    var restoreOnMiniClose = true;
     var favorites = <Station>[];
     String? favoritesWarning;
     try {
@@ -58,6 +61,9 @@ class RadioTopStore {
       }
       if (settings?['retryEnabled'] is bool) {
         retryEnabled = settings!['retryEnabled'] as bool;
+      }
+      if (settings?['restoreOnMiniClose'] is bool) {
+        restoreOnMiniClose = settings!['restoreOnMiniClose'] as bool;
       }
       final parsedRetryInterval = int.tryParse(
         settings?['retryIntervalSeconds']?.toString() ?? '',
@@ -145,6 +151,7 @@ class RadioTopStore {
       bufferSeconds: bufferSeconds,
       minimumGenreStationCount: minimumGenreStationCount,
       themeMode: themeMode,
+      restoreOnMiniClose: restoreOnMiniClose,
       favorites: favorites,
       favoritesWarning: favoritesWarning,
     );
@@ -157,6 +164,7 @@ class RadioTopStore {
     required int bufferSeconds,
     required int minimumGenreStationCount,
     required String themeMode,
+    required bool restoreOnMiniClose,
   }) => _enqueue(() async {
     await _directory.create(recursive: true);
     await _settingsFile.writeAsString(
@@ -167,6 +175,7 @@ class RadioTopStore {
         'bufferSeconds': bufferSeconds,
         'minimumGenreStationCount': minimumGenreStationCount,
         'themeMode': themeMode,
+        'restoreOnMiniClose': restoreOnMiniClose,
       }),
       flush: true,
     );

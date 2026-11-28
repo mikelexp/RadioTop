@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -124,9 +125,11 @@ class _RadioHomePageState extends State<RadioHomePage> {
   int _retryIntervalSeconds = 5;
   int _bufferSeconds = 5;
   String _themeMode = 'system';
+  bool _restoreOnMiniClose = true;
   static const _windowChannel = MethodChannel('radiotop/window');
   bool _isMiniPlayer = false;
   bool _windowChanging = false;
+  late final AppLifecycleListener _lifecycleListener;
   bool _isPlaying = false;
   bool _playbackLoading = false;
   String? _playbackError;
@@ -154,6 +157,13 @@ class _RadioHomePageState extends State<RadioHomePage> {
   @override
   void initState() {
     super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onExitRequested: () async {
+        if (!_isMiniPlayer || !_restoreOnMiniClose) return AppExitResponse.exit;
+        await _toggleMiniPlayer();
+        return AppExitResponse.cancel;
+      },
+    );
     _playingSubscription = _radioPlayer.playing.listen((playing) {
       if (mounted) {
         setState(() {
@@ -376,6 +386,7 @@ class _RadioHomePageState extends State<RadioHomePage> {
         _bufferSeconds = settings.bufferSeconds;
         _minimumGenreStationCount = settings.minimumGenreStationCount;
         _themeMode = settings.themeMode;
+        _restoreOnMiniClose = settings.restoreOnMiniClose;
         _favoritesWarning = settings.favoritesWarning;
         _settingsLoaded = true;
         if (_section == 'Favorites') {
@@ -404,6 +415,7 @@ class _RadioHomePageState extends State<RadioHomePage> {
 
   @override
   void dispose() {
+    _lifecycleListener.dispose();
     _debounce?.cancel();
     _searchController.dispose();
     _countrySearchController.dispose();
@@ -656,7 +668,17 @@ class _RadioHomePageState extends State<RadioHomePage> {
     bufferSeconds: _bufferSeconds,
     minimumGenreStationCount: _minimumGenreStationCount,
     themeMode: _themeMode,
+    restoreOnMiniClose: _restoreOnMiniClose,
   );
+
+  Future<void> _setRestoreOnMiniClose(bool enabled) async {
+    setState(() => _restoreOnMiniClose = enabled);
+    try {
+      await _saveSettings();
+    } on FileSystemException {
+      // Keep the preference in memory for this session.
+    }
+  }
 
   ThemeMode _parseThemeMode(String mode) => switch (mode) {
     'light' => ThemeMode.light,
@@ -928,7 +950,7 @@ class _RadioHomePageState extends State<RadioHomePage> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Playback and connection preferences',
+              'Appearance, window, and playback preferences',
               style: TextStyle(color: _muted, fontSize: 12),
             ),
           ],
@@ -963,6 +985,34 @@ class _RadioHomePageState extends State<RadioHomePage> {
                   DropdownMenuItem(value: 'dark', child: Text('Dark')),
                 ],
                 onChanged: _setThemeMode,
+              ),
+            ),
+            const SizedBox(height: 30),
+            const _SmallLabel('WINDOW'),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Theme.of(context).dividerColor),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _restoreOnMiniClose,
+                  onChanged: _setRestoreOnMiniClose,
+                  activeThumbColor: _accent(context),
+                  title: const Text(
+                    'Restore full window when closing mini player',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: const Text(
+                    'When off, closing the mini player exits the app.',
+                    style: TextStyle(color: _muted, fontSize: 11),
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 30),
