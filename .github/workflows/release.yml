@@ -81,7 +81,8 @@ jobs:
           export HOME=/home/builder
           eval "$(ssh-agent -s)" >/dev/null
           printf '%s\n' "$AUR_SSH_PRIVATE_KEY" | ssh-add - >/dev/null
-          ssh -v -o StrictHostKeyChecking=yes -o UserKnownHostsFile=<(ssh-keyscan aur.archlinux.org 2>/dev/null) -T aur@aur.archlinux.org || true
+          ssh-keyscan aur.archlinux.org > "$HOME/known_hosts" 2>/dev/null
+          ssh -v -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$HOME/known_hosts" -T aur@aur.archlinux.org || true
           ssh-agent -k >/dev/null
           EOF
           su --preserve-environment builder -c "export HOME=/home/builder; cd '$GITHUB_WORKSPACE' && just aur-publish"
