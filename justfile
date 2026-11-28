@@ -122,8 +122,8 @@ aur-publish:
     makepkg --printsrcinfo > .SRCINFO
     git config user.name "${AUR_GIT_NAME:-RadioTop release bot}"
     git config user.email "${AUR_GIT_EMAIL:-radiotop-release@users.noreply.github.com}"
-    if ! git diff --quiet; then
-        git add PKGBUILD .SRCINFO
+    git add PKGBUILD .SRCINFO
+    if ! git diff --cached --quiet; then
         git commit -m "Update to ${release_version}"
         git push
     else

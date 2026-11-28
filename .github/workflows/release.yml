@@ -58,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref }}
 
       - name: Install AUR publishing tools
         run: pacman -Syu --noconfirm just git openssh
@@ -73,7 +73,11 @@ jobs:
       - name: Publish to AUR
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          RELEASE_TAG: ${{ inputs.tag }}
         run: |
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then
+            [ "v$(tr -d '[:space:]' < VERSION)" = "$RELEASE_TAG" ]
+          fi
           grep -Fx "pkgver=$(tr -d '[:space:]' < VERSION)" .release/PKGBUILD
           useradd --create-home builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
