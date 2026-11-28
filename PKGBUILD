@@ -1,8 +1,8 @@
 # Maintainer: Mikele <mikele@gmail.com>
 
 pkgname=radiotop-bin
-pkgver=0.9.1
-pkgrel=2
+pkgver=0.9.2
+pkgrel=1
 pkgdesc="Linux desktop internet-radio browser and player"
 arch=('x86_64')
 url="https://github.com/mikelexp/RadioTop"
