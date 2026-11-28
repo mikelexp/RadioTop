@@ -4,12 +4,22 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish to AUR
+        required: true
+      release_run_id:
+        description: Successful release workflow run ID containing aur-package-metadata
+        required: true
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   github-release:
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -42,11 +52,13 @@ jobs:
 
   aur:
     needs: github-release
-    if: ${{ vars.AUR_PUBLISH_ENABLED == 'true' }}
+    if: ${{ always() && vars.AUR_PUBLISH_ENABLED == 'true' && (needs.github-release.result == 'success' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     container: archlinux:base-devel
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
 
       - name: Install AUR publishing tools
         run: pacman -Syu --noconfirm just git openssh
@@ -55,11 +67,14 @@ jobs:
         with:
           name: aur-package-metadata
           path: .release
+          run-id: ${{ github.event_name == 'workflow_dispatch' && inputs.release_run_id || github.run_id }}
+          github-token: ${{ github.token }}
 
       - name: Publish to AUR
         env:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
+          grep -Fx "pkgver=$(tr -d '[:space:]' < VERSION)" .release/PKGBUILD
           useradd --create-home builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
-          su --preserve-environment builder -c "cd '$GITHUB_WORKSPACE' && just aur-publish"
+          su --preserve-environment builder -c "export HOME=/home/builder; cd '$GITHUB_WORKSPACE' && just aur-publish"
