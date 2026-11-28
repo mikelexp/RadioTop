@@ -75,10 +75,6 @@ jobs:
           AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
           grep -Fx "pkgver=$(tr -d '[:space:]' < VERSION)" .release/PKGBUILD
-          eval "$(ssh-agent -s)" >/dev/null
-          printf '%s\n' "$AUR_SSH_PRIVATE_KEY" | ssh-add - >/dev/null
-          ssh-add -l
-          ssh-agent -k >/dev/null
           useradd --create-home builder
           chown -R builder:builder "$GITHUB_WORKSPACE"
           su --preserve-environment builder -c "export HOME=/home/builder; cd '$GITHUB_WORKSPACE' && just aur-publish"
